@@ -1,48 +1,98 @@
-﻿using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Task1.model;
-using System.Linq;
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Task1.Models;
 
 namespace Task1.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class StudentesController : ControllerBase
+    public class StudentsController : ControllerBase
     {
-        private static List<Student> Students = new List<Student>()
-        {
-            new Student{Id = 1, FirstName = "Mohammad", LastName = "Abualrob", PhoneNumber = "0599123456", Email = "mohammad@gmail.com"},
-            new Student{Id = 2, FirstName = "Ahmad", LastName = "Nazzal", PhoneNumber = "0599876543", Email = "ahmad@gmail.com" }
+        private readonly Task1Context _context;
 
-        };
+        public StudentsController(Task1Context context)
+        {
+            _context = context;
+        }
+
         [HttpGet]
-        public List<Student> GetStudents() { return Students; }
+        public async Task<ActionResult<IEnumerable<Student>>> GetStudents()
+        {
+            return await _context.Students.ToListAsync();
+        }
 
         [HttpGet("{id}")]
-        public Student GetStudent(int id) { return Students.FirstOrDefault(s=> s.Id==id); }
-        [HttpPost]
-        public void AddStudent(Student student)
+        public async Task<ActionResult<Student>> GetStudent(int id)
         {
-            Students.Add(student);
+            var student = await _context.Students.FindAsync(id);
+
+            if (student == null)
+            {
+                return NotFound();
+            }
+
+            return student;
+        }
+
+        [HttpPost]
+        public async Task<ActionResult<Student>> AddStudent(Student student)
+        {
+            _context.Students.Add(student);
+            await _context.SaveChangesAsync();
+
+            return CreatedAtAction(
+                nameof(GetStudent),
+                new { id = student.SId },
+                student
+            );
         }
 
         [HttpPut("{id}")]
-        public void UpdateStudent(int id, Student newStudent)
+        public async Task<IActionResult> UpdateStudent(int id, Student student)
         {
-            Student student = Students.FirstOrDefault(s => s.Id == id);
+            if (id != student.SId)
+            {
+                return BadRequest();
+            }
 
-            student.FirstName = newStudent.FirstName;
-            student.LastName = newStudent.LastName;
-            student.PhoneNumber = newStudent.PhoneNumber;
-            student.Email = newStudent.Email;
+            _context.Entry(student).State = EntityState.Modified;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!StudentExists(id))
+                {
+                    return NotFound();
+                }
+
+                throw;
+            }
+
+            return NoContent();
         }
 
         [HttpDelete("{id}")]
-        public void DeleteStudent(int id)
+        public async Task<IActionResult> DeleteStudent(int id)
         {
-            Student student = Students.FirstOrDefault(s => s.Id == id);
+            var student = await _context.Students.FindAsync(id);
 
-            Students.Remove(student);
+            if (student == null)
+            {
+                return NotFound();
+            }
+
+            _context.Students.Remove(student);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
+        private bool StudentExists(int id)
+        {
+            return _context.Students.Any(s => s.SId == id);
         }
     }
 }

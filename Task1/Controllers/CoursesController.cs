@@ -1,53 +1,86 @@
-﻿using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Task1.model;
-using System.Linq;
-
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Task1.Models;
 
 namespace Task1.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class CoursesController : ControllerBase
+    public class CourseController : ControllerBase
     {
-        private static List<Course> courses = new List<Course>()
+        private readonly Task1Context _context;
+
+        public CourseController(Task1Context context)
         {
-            new Course { Id = 1, Name = "C#", Code = "CS101", Hours = 3 },
-            new Course { Id = 2, Name = "Database", Code = "DB201", Hours = 3 }
-        };
-        [HttpGet]
-        public List<Course> GetCourses()
-        {
-            return courses;
+            _context = context;
         }
-        [HttpGet("{id}")]
-        public Course GetCourse(int id)
+
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<Course>>> GetCourses()
         {
-            return courses.FirstOrDefault(c => c.Id == id);
+            return await _context.Courses.ToListAsync();
+        }
+
+        [HttpGet("{id}")]
+        public async Task<ActionResult<Course>> GetCourse(int id)
+        {
+            var course = await _context.Courses.FindAsync(id);
+
+            if (course == null)
+                return NotFound();
+
+            return course;
         }
 
         [HttpPost]
-        public void AddCourse(Course course)
+        public async Task<ActionResult<Course>> AddCourse(Course course)
         {
-            courses.Add(course);
+            _context.Courses.Add(course);
+            await _context.SaveChangesAsync();
+
+            return CreatedAtAction(nameof(GetCourse), new { id = course.CId }, course);
         }
 
         [HttpPut("{id}")]
-        public void UpdateCourse(int id, Course newCourse)
+        public async Task<IActionResult> UpdateCourse(int id, Course course)
         {
-            Course course = courses.FirstOrDefault(c => c.Id == id);
+            if (id != course.CId)
+                return BadRequest();
 
-            course.Name = newCourse.Name;
-            course.Code = newCourse.Code;
-            course.Hours = newCourse.Hours;
+            _context.Entry(course).State = EntityState.Modified;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!CourseExists(id))
+                    return NotFound();
+
+                throw;
+            }
+
+            return NoContent();
         }
 
         [HttpDelete("{id}")]
-        public void DeleteCourse(int id)
+        public async Task<IActionResult> DeleteCourse(int id)
         {
-            Course course = courses.FirstOrDefault(c => c.Id == id);
+            var course = await _context.Courses.FindAsync(id);
 
-            courses.Remove(course);
+            if (course == null)
+                return NotFound();
+
+            _context.Courses.Remove(course);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
+        private bool CourseExists(int id)
+        {
+            return _context.Courses.Any(e => e.CId == id);
         }
     }
 }

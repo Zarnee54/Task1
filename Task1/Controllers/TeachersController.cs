@@ -1,47 +1,86 @@
-﻿using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Task1.model;
-using System.Linq;
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Task1.Models;
 
 namespace Task1.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class TeachersController : ControllerBase
+    public class TeacherController : ControllerBase
     {
-        private static List<Teacher> Teachers = new List<Teacher>()
+        private readonly Task1Context _context;
+
+        public TeacherController(Task1Context context)
         {
-            new Teacher{Id = 1,FirstName = "Ali",LastName = "Saleh",PhoneNumber = "0599111111",Email = "ali@gmail.com"},
-            new Teacher{Id = 2,FirstName = "Sara",LastName = "Khaled",PhoneNumber = "0599222222",Email = "sara@gmail.com"}
-        };
+            _context = context;
+        }
 
         [HttpGet]
-        public List<Teacher> GetTeachers() {return Teachers;}
+        public async Task<ActionResult<IEnumerable<Teacher>>> GetTeachers()
+        {
+            return await _context.Teachers.ToListAsync();
+        }
+
         [HttpGet("{id}")]
-        public Teacher GetTeacher(int id) {
-            return Teachers.FirstOrDefault(t => t.Id == id);
+        public async Task<ActionResult<Teacher>> GetTeacher(int id)
+        {
+            var teacher = await _context.Teachers.FindAsync(id);
+
+            if (teacher == null)
+                return NotFound();
+
+            return teacher;
         }
+
         [HttpPost]
-        public void AddTeacher(Teacher teacher)
+        public async Task<ActionResult<Teacher>> AddTeacher(Teacher teacher)
         {
-            Teachers.Add(teacher);
+            _context.Teachers.Add(teacher);
+            await _context.SaveChangesAsync();
+
+            return CreatedAtAction(nameof(GetTeacher), new { id = teacher.TId }, teacher);
         }
+
         [HttpPut("{id}")]
-        public void UpdateTeacher(int id, Teacher teacher)
+        public async Task<IActionResult> UpdateTeacher(int id, Teacher teacher)
         {
-            Teacher oldTeacher = Teachers.FirstOrDefault(t => t.Id == id);
+            if (id != teacher.TId)
+                return BadRequest();
 
-            oldTeacher.FirstName = teacher.FirstName;
-            oldTeacher.LastName = teacher.LastName;
-            oldTeacher.PhoneNumber = teacher.PhoneNumber;
-            oldTeacher.Email = teacher.Email;
+            _context.Entry(teacher).State = EntityState.Modified;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!TeacherExists(id))
+                    return NotFound();
+
+                throw;
+            }
+
+            return NoContent();
         }
-        [HttpDelete("{id}")]
-        public void DeleteTeacher(int id)
-        {
-            Teacher teacher = Teachers.FirstOrDefault(t => t.Id == id);
 
-            Teachers.Remove(teacher);
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteTeacher(int id)
+        {
+            var teacher = await _context.Teachers.FindAsync(id);
+
+            if (teacher == null)
+                return NotFound();
+
+            _context.Teachers.Remove(teacher);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
+        private bool TeacherExists(int id)
+        {
+            return _context.Teachers.Any(e => e.TId == id);
         }
     }
 }
